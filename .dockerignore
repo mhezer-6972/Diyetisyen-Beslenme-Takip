@@ -1,0 +1,15 @@
+.git
+.local
+.agents
+attached_assets
+**/node_modules
+**/dist
+**/.expo
+**/.expo-shared
+**/static-build
+**/*.tsbuildinfo
+.cache
+coverage
+*.dump
+.env
+.env.*

@@ -1,0 +1,61 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: api
+    env_file:
+      - ${DENGE_APP_ENV_FILE:-/etc/denge/app.env}
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-denge}
+      PGDATABASE: ${POSTGRES_DB:-denge}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in /etc/denge/postgres.env}
+      PRIVATE_OBJECT_STORAGE_PROVIDER: filesystem
+      PRIVATE_OBJECT_LOCAL_DIR: /var/lib/denge/private-objects
+      PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:?Set PUBLIC_API_BASE_URL in the compose env file}
+    volumes:
+      - /var/lib/denge/private-objects:/var/lib/denge/private-objects
+    user: "1000:1000"
+    expose:
+      - "8080"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/api/readyz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - denge-internal
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: web
+      args:
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:?Set VITE_CLERK_PUBLISHABLE_KEY in the compose env file}
+        VITE_CLERK_PROXY_URL: ${VITE_CLERK_PROXY_URL:?Set VITE_CLERK_PROXY_URL in the compose env file}
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-:80}
+    # The host Nginx already owns public ports 80/443.
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - denge-internal
+
+networks:
+  denge-internal:
+    external: true
